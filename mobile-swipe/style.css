@@ -1,0 +1,140 @@
+/* Mobile Swipe for SnappyMail – only affects the mobile layout (html.rl-mobile) */
+
+/* ---------- swipe in the message list ---------- */
+
+.rl-mobile #V-MailMessageList .messageListPlace {
+	position: relative;
+}
+
+.rl-mobile #V-MailMessageList .messageListItem {
+	touch-action: pan-y;      /* vertical scrolling stays native, horizontal is ours */
+	position: relative;
+	z-index: 1;
+}
+
+.rl-mobile #V-MailMessageList .messageListItem.ms-row-active {
+	z-index: 2;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.ms-swipe-bg {
+	position: absolute;
+	left: 0;
+	right: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 20px;
+	box-sizing: border-box;
+	color: #fff;
+	font-weight: bold;
+	background: #888;
+	opacity: .7;
+	transition: opacity .1s ease;
+	pointer-events: none;
+}
+.ms-swipe-bg.ms-left  { justify-content: flex-end; }
+.ms-swipe-bg.ms-right { justify-content: flex-start; }
+.ms-swipe-bg.ms-armed { opacity: 1; }
+
+.ms-swipe-bg.ms-delete  { background: #d93025; }
+.ms-swipe-bg.ms-archive { background: #188038; }
+.ms-swipe-bg.ms-seen    { background: #1a73e8; }
+
+.ms-swipe-bg .ms-icon {
+	font-size: 20px;
+	transition: transform .1s ease;
+}
+.ms-swipe-bg.ms-armed .ms-icon { transform: scale(1.25); }
+
+/* ---------- touch friendly sizes ---------- */
+
+.rl-mobile .btn,
+.rl-mobile .dropdown-menu a {
+	min-height: 44px;
+	min-width: 44px;
+	box-sizing: border-box;
+}
+.rl-mobile .btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.rl-mobile #V-MailMessageList .messageListItem {
+	min-height: 56px;
+}
+.rl-mobile #V-MailMessageList .messageCheckbox {
+	min-width: 40px;
+}
+
+/* ---------- floating compose button ---------- */
+
+.rl-mobile.ms-fab #V-MailMessageList .buttonCompose {
+	position: fixed;
+	right: calc(16px + env(safe-area-inset-right, 0px));
+	bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+	width: 56px;
+	height: 56px;
+	border-radius: 50%;
+	z-index: 50;
+	font-size: 20px;
+	box-shadow: 0 3px 10px rgba(0, 0, 0, .35);
+}
+/* hidden while messages are checked (SnappyMail's own onCheckedHide rule still applies) */
+
+/* keep the last row reachable above the floating button */
+.rl-mobile.ms-fab #V-MailMessageList .messageListPlace {
+	padding-bottom: 84px;
+}
+
+/* ---------- message view: next/previous swipe ---------- */
+
+.rl-mobile #V-MailMessageView .messageView {
+	will-change: transform;
+}
+
+/* ---------- folder panel ---------- */
+
+.rl-mobile.ms-folders #rl-left {
+	width: min(80vw, 320px);
+	box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .35);   /* dims the rest while open */
+}
+.rl-mobile.ms-folders.rl-left-panel-disabled #rl-left {
+	box-shadow: none;
+}
+
+/* ---------- pull to refresh ---------- */
+
+/* no browser pull-to-refresh / overscroll glow, we do our own */
+html.rl-mobile.ms-pull-refresh,
+html.rl-mobile.ms-pull-refresh body,
+.rl-mobile.ms-pull-refresh #V-MailMessageList .b-content {
+	overscroll-behavior-y: contain;
+}
+
+.ms-pull {
+	position: fixed;
+	left: 50%;
+	width: 40px;
+	height: 40px;
+	margin-left: -20px;
+	border-radius: 50%;
+	background: var(--main-bg-color, #fff);
+	color: #1a73e8;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+	font-size: 22px;
+	line-height: 40px;
+	text-align: center;
+	z-index: 60;
+	pointer-events: none;
+}
+.ms-pull.ms-armed { color: #fff; background: #1a73e8; }
+.ms-pull.ms-spinning { color: #fff; background: #1a73e8; animation: ms-spin .8s linear infinite; }
+@keyframes ms-spin {
+	from { rotate: 0deg; }
+	to   { rotate: 360deg; }
+}

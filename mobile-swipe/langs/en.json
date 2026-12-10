@@ -1,0 +1,8 @@
+{
+	"MOBILESWIPE": {
+		"DELETE": "Delete",
+		"ARCHIVE": "Archive",
+		"SEEN": "Read",
+		"UNSEEN": "Unread"
+	}
+}
