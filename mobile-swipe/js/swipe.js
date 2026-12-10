@@ -15,8 +15,8 @@
 		TRIGGER = 0.35,      // share of row width that triggers the action
 		START = 12,          // px before we decide horizontal vs. vertical
 		GESTURE_MIN = 70,    // px for panel / message view swipes
-		PULL_MAX = 90,       // px the refresh indicator can travel
-		PULL_TRIGGER = 60,   // px of indicator travel that triggers a refresh
+		PULL_MAX = 90,       // px the list can be pulled down
+		PULL_TRIGGER = 60,   // px of pull that triggers a refresh
 
 		// SnappyMail enums (dev/Common/EnumsUser.js)
 		FOLDER_TRASH = 5,
@@ -118,6 +118,29 @@
 		animate ? setTimeout(done, 220) : done();
 	};
 
+	// After a row was swiped out: fold row and coloured background together,
+	// so the next message moves up cleanly instead of sliding under the colour.
+	const COLLAPSE_MS = 200;
+	const collapseRow = d => {
+		const { row, bg } = d, h = row.offsetHeight;
+		row.style.overflow = bg.style.overflow = 'hidden';
+		row.style.minHeight = '0px';
+		row.style.height = h + 'px';
+		void row.offsetHeight;   // start the transition from the real height
+		row.style.transition = 'height ' + COLLAPSE_MS + 'ms ease, padding ' + COLLAPSE_MS + 'ms ease, border-width ' + COLLAPSE_MS + 'ms ease';
+		bg.style.transition = 'height ' + COLLAPSE_MS + 'ms ease';
+		row.style.height = bg.style.height = '0px';
+		row.style.paddingTop = row.style.paddingBottom = row.style.borderBottomWidth = '0px';
+	};
+	// the row is still there (dialog shown, cancelled, move failed): unfold and slide back
+	const restoreRow = d => {
+		const { row } = d;
+		['overflow', 'minHeight', 'height', 'paddingTop', 'paddingBottom', 'borderBottomWidth'].forEach(k => row.style[k] = '');
+		d.bg.isConnected || d.row.parentNode?.appendChild(d.bg);
+		d.bg.style.height = row.offsetHeight + 'px';
+		resetRow(d, true);
+	};
+
 	const showIndicator = (d, dir) => {
 		const action = dir < 0 ? config.left : config.right,
 			info = actionInfo(action, d.msg);
@@ -178,13 +201,17 @@
 		if (!armed) { resetRow(d, true); return; }
 
 		if (d.info?.removes) {
-			// slide out, then run; if the row survives (e.g. a dialog was
-			// shown or the move failed) it slides back in.
+			// slide out, fold the gap, then run; if the row survives (e.g. a
+			// dialog was shown or the move failed) it unfolds and slides back.
 			d.row.style.transition = 'transform .18s ease';
 			d.row.style.transform = 'translateX(' + (d.dir * d.row.offsetWidth) + 'px)';
 			setTimeout(() => {
-				runAction(d.action, d.msg);
-				setTimeout(() => resetRow(d, true), 300);
+				collapseRow(d);
+				setTimeout(() => {
+					runAction(d.action, d.msg);
+					d.bg.remove();
+					setTimeout(() => d.row.isConnected && restoreRow(d), 400);
+				}, COLLAPSE_MS);
 			}, 180);
 		} else {
 			runAction(d.action, d.msg);
@@ -342,25 +369,34 @@
 	config.folders && html.classList.add('ms-folders');
 
 	/* ---------- pull to refresh ---------- */
+	// The list follows the finger; a thin line under the toolbar grows with the
+	// pull and is full width once releasing will refresh. While loading the line
+	// becomes a running progress bar.
 
-	let pr = null, indicator = null;
+	let pr = null, bar = null;
 
 	const scroller = () => document.querySelector('#V-MailMessageList .b-content');
 
-	const removeIndicator = () => {
-		const el = indicator;
-		indicator = null;
+	const removeBar = () => {
+		const el = bar;
+		bar = null;
 		if (!el) return;
-		el.style.transition = 'transform .2s ease, opacity .2s ease';
+		el.style.transition = 'opacity .2s ease';
 		el.style.opacity = '0';
 		setTimeout(() => el.remove(), 220);
+	};
+
+	const springBack = sc => {
+		sc.style.transition = 'transform .2s ease';
+		sc.style.transform = '';
+		setTimeout(() => sc.style.transition = '', 220);
 	};
 
 	document.addEventListener('touchstart', e => {
 		pr = null;
 		if (!config.pull || !isMobile() || e.touches.length !== 1 || panelOpen() && visible(document.querySelector('#rl-left'))) return;
 		const sc = scroller();
-		if (!sc || !sc.contains(e.target) || sc.scrollTop > 0 || indicator || html.classList.contains('list-loading')) return;
+		if (!sc || !sc.contains(e.target) || sc.scrollTop > 0 || bar || html.classList.contains('list-loading')) return;
 		const p = e.touches[0];
 		pr = { sc, x0: p.clientX, y0: p.clientY, active: false, pull: 0 };
 	}, { passive: true });
@@ -374,29 +410,30 @@
 			if (dy < START || dy < Math.abs(dx) * 1.5 || r.sc.scrollTop > 0) { pr = null; return; }
 			r.active = true;
 			drag = null;   // not a row swipe
-			const top = r.sc.getBoundingClientRect().top;
-			indicator = document.createElement('div');
-			indicator.className = 'ms-pull';
-			indicator.textContent = '⟳';
-			indicator.style.top = (top - 44) + 'px';
-			document.body.appendChild(indicator);
+			const rect = r.sc.getBoundingClientRect();
+			bar = document.createElement('div');
+			bar.className = 'ms-pullbar';
+			bar.style.top = rect.top + 'px';
+			bar.style.left = rect.left + 'px';
+			bar.style.width = rect.width + 'px';
+			document.body.appendChild(bar);
 		}
 		r.pull = Math.min(PULL_MAX, (dy - START) * 0.5);
-		indicator.style.transform = 'translateY(' + r.pull + 'px) rotate(' + (r.pull * 4) + 'deg)';
-		indicator.style.opacity = Math.min(1, r.pull / PULL_TRIGGER);
-		indicator.classList.toggle('ms-armed', r.pull >= PULL_TRIGGER);
+		r.sc.style.transition = '';
+		r.sc.style.transform = 'translateY(' + r.pull + 'px)';
+		bar.style.setProperty('--ms-p', Math.min(1, r.pull / PULL_TRIGGER));
+		bar.classList.toggle('ms-armed', r.pull >= PULL_TRIGGER);
 		e.cancelable && e.preventDefault();
 	}, { passive: false });
 
 	const endPull = cancelled => {
 		const r = pr;
 		pr = null;
-		if (!r || !r.active || !indicator) return;
-		if (cancelled || r.pull < PULL_TRIGGER) { removeIndicator(); return; }
-		const el = indicator;
-		el.style.transition = 'transform .15s ease';
-		el.style.transform = 'translateY(' + PULL_TRIGGER + 'px)';
-		el.classList.add('ms-spinning');
+		if (!r || !r.active) return;
+		springBack(r.sc);
+		if (!bar) return;
+		if (cancelled || r.pull < PULL_TRIGGER) { removeBar(); return; }
+		bar.classList.add('ms-loading');
 		const reload = document.querySelector('#V-MailMessageList .btn-toolbar [data-bind*="click: reload"]')
 			|| document.querySelector('#V-MailMessageList .btn-toolbar .icon-spinner')?.closest('.btn');
 		reload ? clickOwn(reload) : rl.app?.messageList?.reload?.(false, true);
@@ -404,8 +441,8 @@
 		const started = Date.now();
 		const wait = () => {
 			const busy = html.classList.contains('list-loading');
-			if ((busy || Date.now() - started < 600) && Date.now() - started < 10000) setTimeout(wait, 150);
-			else removeIndicator();
+			if ((busy || Date.now() - started < 700) && Date.now() - started < 10000) setTimeout(wait, 150);
+			else removeBar();
 		};
 		setTimeout(wait, 150);
 	};

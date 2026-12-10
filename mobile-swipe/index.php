@@ -16,7 +16,7 @@ class MobileSwipePlugin extends \RainLoop\Plugins\AbstractPlugin
 		NAME     = 'Mobile Swipe',
 		AUTHOR   = 'berwil84afk',
 		URL      = 'https://github.com/berwil84afk/snappymail-mobile',
-		VERSION  = '0.2.0',
+		VERSION  = '0.2.1',
 		RELEASE  = '2026-12-10',
 		REQUIRED = '2.38.0',
 		CATEGORY = 'General',
